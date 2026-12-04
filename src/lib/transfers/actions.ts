@@ -152,7 +152,7 @@ export async function dispatchTrip(tripId: string): Promise<RpcResult & { messag
 }
 
 /**
- * The store keeper confirms a truck is loaded (after checking it in two steps):
+ * The warehouse manager confirms a truck is loaded (after checking it in two steps):
  * the trip is dispatched (stock leaves the sending branch, goods in transit),
  * then its delivery note and the transfer's GRNs are issued.
  * The truck registration typed from the truck must match the order.
@@ -279,7 +279,7 @@ export async function createTransferWithTrip(input: NewTransferInput): Promise<R
       if (!r.ok) return { ok: false, id: transferId, error: `Transfer saved as a draft, but a charge could not be added: ${r.error ?? "failed"}` };
     }
 
-    if (!input.dispatch) { refresh(transferId); return { ok: true, id: transferId, message: "Transfer order created. The store keeper confirms loading, which issues the delivery note and GRN." }; }
+    if (!input.dispatch) { refresh(transferId); return { ok: true, id: transferId, message: "Transfer order created. The warehouse manager confirms loading, which issues the delivery note and GRN." }; }
     const d = await dispatchTrip(trip.id);
     if (!d.ok) return { ok: false, id: transferId, error: `Transfer saved, but dispatch failed: ${d.error ?? "failed"}` };
     return { ok: true, id: transferId, message: d.message };

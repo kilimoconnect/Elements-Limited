@@ -118,7 +118,7 @@ export function NewTransferForm({
               <SelectContent>{allBranches.filter((b) => b.id !== source).map((b) => <SelectItem key={b.id} value={b.id}>{b.code} — {b.name}</SelectItem>)}</SelectContent>
             </Select></div>
         </div>
-        <p className="text-xs text-muted-foreground">The store keeper enters the expected arrival when confirming loading; the dispatch date is set then automatically.</p>
+        <p className="text-xs text-muted-foreground">The warehouse manager enters the expected arrival when confirming loading; the dispatch date is set then automatically.</p>
       </CardContent></Card>
 
       <Card><CardContent className="space-y-3 p-5">

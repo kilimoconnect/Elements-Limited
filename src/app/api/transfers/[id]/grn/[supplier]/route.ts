@@ -30,7 +30,7 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string; su
   if (!(await isHeadOfficeUser(user, t.company_id))) return new Response("Only Head Office can issue GRNs.", { status: 403 });
   const { count: loaded } = await admin.from("stock_transfer_dispatches").select("id", { count: "exact", head: true })
     .eq("transfer_id", id).in("status", ["dispatched", "arrived", "received"]);
-  if (!loaded && !(t.posts_in_transit === false && t.status !== "draft")) return new Response("The GRN is available once the store keeper confirms loading.", { status: 409 });
+  if (!loaded && !(t.posts_in_transit === false && t.status !== "draft")) return new Response("The GRN is available once the warehouse manager confirms loading.", { status: 409 });
 
   const supplierId = supplier === "none" ? null : supplier;
   const group = (await transferGrnGroups(id)).find((g) => g.supplierId === supplierId);

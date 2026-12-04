@@ -112,7 +112,7 @@ export function ImportForm({ branches, defaultBranch }: { branches: { id: string
           )}
           {done && (
             <div className="space-y-2 text-sm">
-              {done.created.length > 0 && <p className="font-medium text-green-700 dark:text-green-400">{done.created.length} transfer order(s) created. They now wait for the store keeper to confirm loading.</p>}
+              {done.created.length > 0 && <p className="font-medium text-green-700 dark:text-green-400">{done.created.length} transfer order(s) created. They now wait for the warehouse manager to confirm loading.</p>}
               {done.failed.map((f, i) => <p key={i} className="text-destructive">{f.vehicle} → {f.toBranch}: {f.error}</p>)}
               {done.error && <p className="text-destructive">{done.error}</p>}
               <div className="flex flex-wrap gap-2">

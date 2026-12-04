@@ -84,7 +84,7 @@ export default async function TransferReportPage(props: { searchParams: Promise<
           <Section title="By product" explain="Quantities per product across all loaded trucks in the period, in the product's own unit. Differences between loaded and received are explained by goods still in transit, short, damaged (quarantined) or lost.">
             <AggTable rows={r.byProduct} first="Product" unit />
           </Section>
-          <Section title="Truck register" explain="Every truck in the period with its documents, crew, timing and cargo. Late means it arrived after, or is still on the road past, the expected arrival the store keeper entered. Click a row to open the transfer.">
+          <Section title="Truck register" explain="Every truck in the period with its documents, crew, timing and cargo. Late means it arrived after, or is still on the road past, the expected arrival the warehouse manager entered. Click a row to open the transfer.">
             <Table>
               <TableHeader><TableRow>
                 <TableHead>Transfer / trip</TableHead><TableHead>Route</TableHead><TableHead>Truck · driver</TableHead><TableHead>Dispatched · expected · arrived</TableHead>
@@ -126,7 +126,7 @@ export default async function TransferReportPage(props: { searchParams: Promise<
 
       <Card className="p-4 text-xs text-muted-foreground">
         <p className="mb-1 font-medium text-foreground">How to read this report</p>
-        <p><b>Loaded</b>: quantity on trucks the store keeper confirmed as loaded. <b>Received</b>: accepted in good condition by the receiving branch.
+        <p><b>Loaded</b>: quantity on trucks the warehouse manager confirmed as loaded. <b>Received</b>: accepted in good condition by the receiving branch.
           <b> In transit</b>: loaded but not yet reported at the destination. <b>Short</b>: missing on arrival; <b>damaged</b>: held in quarantine; <b>lost</b>: written off.
           <b> Arrived on time</b> compares the arrival with the expected arrival entered at loading. Quantities are in each product&apos;s unit (usually bags); values and charges are in the Transfer Costing report.</p>
       </Card>

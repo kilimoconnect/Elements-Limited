@@ -34,7 +34,7 @@ export default async function NewTransferPage() {
   return (
     <div>
       <PageHeader title="New Transfer Order"
-        description="Goods, truck and driver, and the loading, transport and other charges for this move. The store keeper then confirms loading, which dispatches the goods and issues the delivery note and GRN. Charges are added to the cost of the goods at the receiving branch; offloading is entered when the goods are received." />
+        description="Goods, truck and driver, and the loading, transport and other charges for this move. The warehouse manager then confirms loading, which dispatches the goods and issues the delivery note and GRN. Charges are added to the cost of the goods at the receiving branch; offloading is entered when the goods are received." />
       {!ctx.branchId || myBranches.length === 0 ? <EmptyState title="Choose a branch first" /> : (
         <NewTransferForm
           products={(products ?? []) as never}

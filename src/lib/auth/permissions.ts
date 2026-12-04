@@ -310,15 +310,15 @@ export const ROLE_DEFS: RoleDef[] = [
   },
   {
     code: "STOREKEEPER",
-    name: "Storekeeper",
-    description: "Stock movements and inventory.",
+    name: "Warehouse Manager",
+    description: "Runs the warehouse: confirms loading of transfer trucks, receives goods, stock movements and inventory.",
     isSystem: true,
     isProtected: false,
     permissions: [
       "dashboard.view",
       "inventory.view", "inventory.create", "inventory.edit_draft", "inventory.post", "inventory.manage",
       "inventory.view_kardex", "inventory.adjustment_create",
-      // Store keepers confirm loading (dispatch); transfer orders are created by managers.
+      // Warehouse managers confirm loading (dispatch); transfer orders are created by managers.
       "inventory.transfer_dispatch", "inventory.transfer_receive", "inventory.transfer_quantity",
       "kardex.view", "kardex.export",
       "purchases.view", "purchases.create", "purchases.edit_draft", "purchases.post",

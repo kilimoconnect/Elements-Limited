@@ -76,7 +76,7 @@ export async function GET(req: Request) {
     "3. A truck carrying several products: repeat the truck on each row, or leave To branch and Truck registration empty on the next rows to continue the truck above.",
     "4. Each truck becomes one transfer order. Registrations and phone numbers are corrected automatically (T 760 DWG -> T760DWG).",
     "5. Upload the file on Transfer Orders > Import from Excel. You see every truck and any problem before anything is created.",
-    "6. The store keeper then confirms loading of each truck, entering the expected arrival.",
+    "6. The warehouse manager then confirms loading of each truck, entering the expected arrival.",
   ].forEach((t, i) => { const c = help.getCell(`A${i + 1}`); c.value = t; if (i === 0) c.font = { bold: true, size: 14 }; });
 
   const buf = await wb.xlsx.writeBuffer();

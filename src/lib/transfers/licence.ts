@@ -1,6 +1,6 @@
 /**
  * Who may see and enter a driver's licence NUMBER on a transfer trip: users
- * who dispatch transfers (e.g. the Storekeeper) or who may view licences.
+ * who dispatch transfers (e.g. the Warehouse Manager) or who may view licences.
  * Licence PHOTOS stay behind documents.view_licence only (attachments policy).
  */
 export function canUseLicenceNumber(user: { isOwner: boolean; permissions: Set<string> }): boolean {

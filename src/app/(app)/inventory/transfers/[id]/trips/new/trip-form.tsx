@@ -11,7 +11,7 @@ import { Label } from "@/components/ui/label";
 import { normaliseRegistration } from "@/lib/transfers/registration";
 import { RecentTruckWarning } from "@/components/transfers/recent-truck-warning";
 import { Textarea } from "@/components/ui/textarea";
-import { Card, CardContent } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { PhoneInput } from "@/components/common/phone-input";
 
 const rid = () => (typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random()}-trip`);
@@ -53,7 +53,7 @@ export function TripForm({ transferId, lines, canLicence, defaults }: {
       requestId, lines: lines.map((l) => ({ transfer_line_id: l.id, qty: Number(qty[l.id] || 0) })),
     });
     setPending(false);
-    if (res.ok) { toast.success("Truck added. It waits for the store keeper to confirm loading."); router.push(`/inventory/transfers/${transferId}`); }
+    if (res.ok) { toast.success("Truck added. It waits for the warehouse manager to confirm loading."); router.push(`/inventory/transfers/${transferId}`); }
     else setError(res.error ?? "Failed.");
   }
 

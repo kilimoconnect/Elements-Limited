@@ -31,7 +31,7 @@ function Row({ k, v }: { k: string; v: React.ReactNode }) {
 }
 
 /**
- * Store keeper: confirm a truck is loaded, in two steps.
+ * Warehouse manager: confirm a truck is loaded, in two steps.
  * Step 1 checks the truck (registration typed from the truck itself) and ticks each cargo line.
  * Step 2 is the final confirmation: stock leaves, the delivery note and GRN are issued.
  */

@@ -54,7 +54,7 @@ export default async function TransfersPage(props: { searchParams: SearchParams 
     .filter((r) => !branchF || r.source_branch_id === branchF || r.destination_branch_id === branchF)
     .filter((r) => !statusF || statusMatches(statusF, rowStatus(r), r));
   const list = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
-  // Trucks waiting for the store keeper to confirm loading (sending branches I belong to).
+  // Trucks waiting for the warehouse manager to confirm loading (sending branches I belong to).
   const { data: waiting } = await admin.from("stock_transfer_dispatches")
     .select("id, trip_no, dispatch_date, created_at, vehicle_registration, trailer_registration, driver_name, transfer:stock_transfers!inner(id, document_number, status, source_branch_id, dest:branches!stock_transfers_destination_branch_id_fkey(name)), lines:stock_transfer_dispatch_lines(qty, line:stock_transfer_lines(product:products(sku, name, unit:units(symbol))))")
     .eq("company_id", ctx.companyId).eq("status", "draft").neq("transfer.status", "voided")
