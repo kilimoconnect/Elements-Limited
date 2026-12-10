@@ -39,14 +39,25 @@ const addressLines = (c: Company) => (c.address ?? "").split(/\r?\n/).map((s) =>
  * Page header: brand bar, logo and company address on the left; document
  * title and number on the right. Returns the y where content starts.
  */
-export function header(pdf: SimplePdf, c: Company, title: string, number: string, sub?: string): number {
+/**
+ * brand "plain": a document issued by another company (e.g. Primestone): its
+ * name in large type instead of the Elements logo; no Elements marks.
+ */
+export function header(pdf: SimplePdf, c: Company, title: string, number: string, sub?: string, brand: "elements" | "plain" = "elements"): number {
   const top = A4.height;
-  pdf.fillRect(0, top - 8, A4.width, 8, C.green);
-  pdf.fillRect(0, top - 10.5, A4.width, 2.5, C.leaf);
+  pdf.fillRect(0, top - 8, A4.width, 8, brand === "plain" ? C.text : C.green);
+  pdf.fillRect(0, top - 10.5, A4.width, 2.5, brand === "plain" ? C.muted : C.leaf);
 
   const logoW = 150, logoH = (logoW * LOGO_JPEG.height) / LOGO_JPEG.width;
-  pdf.image("logo", L - 4, top - 30 - logoH, logoW, logoH);
-  let y = top - 30 - logoH - 17;
+  let y: number;
+  if (brand === "plain") {
+    const nameLines = wrapText((c.legal_name || c.name).toUpperCase(), W * 0.55, 14, "bold").slice(0, 2);
+    nameLines.forEach((t, i) => pdf.text(L, top - 38 - i * 17, t, 14, "bold", C.text));
+    y = top - 38 - nameLines.length * 17 - 8;
+  } else {
+    pdf.image("logo", L - 4, top - 30 - logoH, logoW, logoH);
+    y = top - 30 - logoH - 17;
+  }
   for (const ln of addressLines(c).slice(0, 3)) { pdf.textFit(L, y, ln, W * 0.55, 8, "regular", C.muted); y -= 10; }
   const contact = [c.phone?.trim() ? `Tel ${c.phone.trim()}` : "", c.email?.trim() ?? ""].filter(Boolean).join("   |   ");
   if (contact) { pdf.textFit(L, y, contact, W * 0.55, 8, "regular", C.muted); y -= 10; }
@@ -158,11 +169,11 @@ export function signatures(pdf: SimplePdf, y: number, titles: string[], cont: ()
  * Footer and watermark on every page; call once, after all content.
  * `note` is a short line above the footer on the last page.
  */
-export function finish(pdf: SimplePdf, c: Company, docLabel: string, note?: string) {
+export function finish(pdf: SimplePdf, c: Company, docLabel: string, note?: string, brand: "elements" | "plain" = "elements") {
   pdf.eachPage((page, total) => {
     // Watermark drawn faintly over the page, so panels and table bands do not hide it.
     const s = 300;
-    pdf.image("icon", (A4.width - s) / 2, (A4.height - s) / 2 - 20, s, s, 0.04);
+    if (brand === "elements") pdf.image("icon", (A4.width - s) / 2, (A4.height - s) / 2 - 20, s, s, 0.04);
     pdf.withOpacity(0.045, () => pdf.textRotated(95, 230, (c.legal_name || c.name).toUpperCase(), 46, 35, "bold", C.green));
 
     if (note && page === total) pdf.textFit(L, BOTTOM - 8, note, W, 7.5, "regular", C.muted);
@@ -174,10 +185,10 @@ export function finish(pdf: SimplePdf, c: Company, docLabel: string, note?: stri
     let fs1 = 6.5;
     while (fs1 > 5.5 && textWidth(line1, fs1) > room) fs1 -= 0.25;
     pdf.textFit(L, BOTTOM - 30, line1, room, fs1, "regular", C.muted);
-    pdf.textFit(L, BOTTOM - 40, [c.phone?.trim() ? `Tel ${c.phone.trim()}` : "", c.email?.trim() ?? "", "www.elements.co.tz"].filter(Boolean).join("   |   "), room, 6.5, "regular", C.muted);
+    pdf.textFit(L, BOTTOM - 40, [c.phone?.trim() ? `Tel ${c.phone.trim()}` : "", c.email?.trim() ?? "", brand === "elements" ? "www.elements.co.tz" : ""].filter(Boolean).join("   |   "), room, 6.5, "regular", C.muted);
     pdf.textRight(R, BOTTOM - 30, docLabel, 7, "bold", C.green);
     pdf.textRight(R, BOTTOM - 40, `Page ${page} of ${total}`, 7, "regular", C.muted);
-    pdf.fillRect(0, 0, A4.width, 6, C.green);
+    pdf.fillRect(0, 0, A4.width, 6, brand === "plain" ? C.text : C.green);
   });
 }
 

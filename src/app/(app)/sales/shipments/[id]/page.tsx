@@ -110,8 +110,8 @@ export default async function ShipmentPage(props: { params: Promise<{ id: string
           <div className="flex flex-wrap gap-2">
             {grnGroups.map((g) => (
               <Button key={g.key} asChild variant="outline" size="sm" className="h-auto min-h-8 whitespace-normal py-1.5 text-left">
-                <a href={`/api/sales/shipments/${s.id}/grn/${g.supplierId ?? "none"}`}>
-                  GRN{g.number ? ` ${g.number}` : ""} — {g.supplierName} ({g.lineIds.length} {g.lineIds.length === 1 ? "product" : "products"})
+                <a href={`/api/sales/shipments/${s.id}/grn/${g.supplierId ?? "none"}${g.issuer === "primestone" ? "?issuer=primestone" : ""}`}>
+                  GRN{g.number ? ` ${g.number}` : ""} — {g.route ? <>{g.route} <span className="text-muted-foreground">({g.supplierName})</span></> : g.supplierName} ({g.lineIds.length} {g.lineIds.length === 1 ? "product" : "products"})
                 </a>
               </Button>
             ))}

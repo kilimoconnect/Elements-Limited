@@ -2,19 +2,28 @@ import { assertActiveUser } from "@/lib/auth/guards";
 import { userHasPermission } from "@/lib/auth/session";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { writeAuditLog } from "@/lib/audit";
-import { isHeadOfficeUser, transferGrnGroups } from "@/lib/transfers/grn-data";
+import { isHeadOfficeUser, transferGrnGroups, primestoneSupplier } from "@/lib/transfers/grn-data";
 import { renderTransferGrn, type GrnData } from "@/lib/transfers/grn";
 import { toAmendments } from "@/lib/pdf/brand";
 import { canUseLicenceNumber } from "@/lib/transfers/licence";
 
 const UUID = /^[0-9a-f-]{36}$/i;
 
+/** Primestone Engineering Co. Limited as the issuing company of its GRN. */
+async function primestoneCompany(companyId: string) {
+  const p = await primestoneSupplier(companyId);
+  const { data } = p ? await createAdminClient().from("suppliers").select("name, address, phone, email, tin").eq("id", p.id).single() : { data: null };
+  const d = data as { name: string; address: string | null; phone: string | null; email: string | null; tin: string | null } | null;
+  return { name: d?.name ?? "Primestone Engineering Co. Limited", legal_name: d?.name ?? "Primestone Engineering Co. Limited",
+    address: [d?.address, d?.tin ? `TIN: ${d.tin}` : null].filter(Boolean).join("\n") || null, phone: d?.phone ?? null, email: d?.email ?? null };
+}
+
 /**
  * GET the GRN PDF for one supplier's goods on a transfer (`supplier` = its id,
  * or "none" for goods with no recorded supplier). Head Office only. The first
  * download gives it a GRN number; later downloads keep it. Posts nothing.
  */
-export async function GET(_req: Request, ctx: { params: Promise<{ id: string; supplier: string }> }) {
+export async function GET(req: Request, ctx: { params: Promise<{ id: string; supplier: string }> }) {
   const { id, supplier } = await ctx.params;
   let user;
   try { user = await assertActiveUser(); } catch { return new Response("Not signed in.", { status: 401 }); }
@@ -33,10 +42,11 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string; su
   if (!loaded && !(t.posts_in_transit === false && t.status !== "draft")) return new Response("The GRN is available once the warehouse manager confirms loading.", { status: 409 });
 
   const supplierId = supplier === "none" ? null : supplier;
-  const group = (await transferGrnGroups(id)).find((g) => g.supplierId === supplierId);
+  const issuer = new URL(req.url).searchParams.get("issuer") === "primestone" ? "primestone" : "elements";
+  const group = (await transferGrnGroups(id)).find((g) => g.supplierId === supplierId && g.issuer === issuer);
   if (!group) return notFound;
 
-  const { data: num, error } = await admin.rpc("issue_transfer_grn", { p_transfer: id, p_supplier: supplierId, p_user: user.id });
+  const { data: num, error } = await admin.rpc("issue_transfer_grn", { p_transfer: id, p_supplier: supplierId, p_user: user.id, p_issuer: issuer });
   if (error) return new Response(error.message.replace(/^ERROR:\s*/i, ""), { status: 400 });
   const { data: grn } = await admin.from("transfer_grns").select("created_at").eq("company_id", t.company_id).eq("document_number", num as string).single();
 
@@ -56,7 +66,9 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string; su
   const dst = t.dest as unknown as { code: string; name: string; address: string | null };
   const data: GrnData = {
     number: num as string, issued_at: grn?.created_at ?? new Date().toISOString(),
-    company: company!, supplier: sup,
+    // Primestone's GRN is issued in its name, with its own details (from its supplier record).
+    company: issuer === "primestone" ? await primestoneCompany(t.company_id) : company!, supplier: sup,
+    issuer: issuer === "primestone" ? "other" : "elements",
     transfer: { number: t.document_number, date: t.transfer_date, reference: t.reference, status: t.status },
     from: src, to: dst,
     delivery_notes: ((trips ?? []) as { delivery_note_number: string | null; status: string }[])

@@ -181,7 +181,7 @@ export async function confirmTripLoading(tripId: string, typedRegistration: stri
     const { transferGrnGroups } = await import("@/lib/transfers/grn-data");
     const grns: string[] = [];
     for (const g of await transferGrnGroups(t.id)) {
-      const { data: num } = await admin.rpc("issue_transfer_grn", { p_transfer: t.id, p_supplier: g.supplierId, p_user: user.id });
+      const { data: num } = await admin.rpc("issue_transfer_grn", { p_transfer: t.id, p_supplier: g.supplierId, p_user: user.id, p_issuer: g.issuer });
       if (num) grns.push(String(num));
     }
     const { data: after } = await admin.from("stock_transfer_dispatches").select("document_number, delivery_note_number").eq("id", tripId).single();

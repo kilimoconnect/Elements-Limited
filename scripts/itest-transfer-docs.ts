@@ -98,6 +98,18 @@ async function main() {
     check("downloading again keeps the same GRN number",
       await one(db, "select issue_transfer_grn($1,$2,$3)", [t, s1, owner]) === g1
       && await one(db, "select issue_transfer_grn($1,null,$2)", [t, owner]) === g0);
+    // UREA chain (0070): Primestone's own GRN to the original supplier, in its own PGRN series.
+    const p1 = await one(db, "select issue_transfer_grn($1,$2,$3,'primestone')", [t, s1, owner]);
+    check("a Primestone GRN has its own series (PGRN-YY-NNNNNNNN) and does not reuse the Elements GRN of the same supplier",
+      new RegExp(`^PGRN-${YY}-\\d{8}$`).test(p1) && p1 !== g1, p1);
+    check("downloading the Primestone GRN again keeps its number, and the Elements GRN keeps its own",
+      await one(db, "select issue_transfer_grn($1,$2,$3,'primestone')", [t, s1, owner]) === p1
+      && await one(db, "select issue_transfer_grn($1,$2,$3,'elements')", [t, s1, owner]) === g1);
+    check("an unknown issuer is refused", await (async () => {
+      await db.query("savepoint sp2");
+      try { await db.query("select issue_transfer_grn($1,$2,$3,'other')", [t, s1, owner]); await db.query("release savepoint sp2"); return false; }
+      catch { await db.query("rollback to savepoint sp2"); return true; }
+    })());
     check("a supplier of another company is refused",
       await (async () => {
         await db.query("savepoint sp");

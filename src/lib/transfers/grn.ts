@@ -20,12 +20,18 @@ export interface GrnData {
   lines: { sku: string; name: string; unit: string | null; batch: string | null; sent: number; received: number; net_kg: number | null }[];
   /** Changes to the truck or driver after dispatch. */
   amendments?: Amendment[];
+  /**
+   * Who issues the GRN: Elements (default, Elements branding) or another company
+   * (e.g. Primestone for UREA): its name and details in place of the Elements logo.
+   */
+  issuer?: "elements" | "other";
 }
 
 export function renderTransferGrn(g: GrnData): Uint8Array {
   const pdf = brandedPdf();
   const title = "GOODS RECEIVED NOTE";
-  const top = () => header(pdf, g.company, title, g.number, fmtLongDate(g.issued_at));
+  const brand = g.issuer === "other" ? "plain" : "elements";
+  const top = () => header(pdf, g.company, title, g.number, fmtLongDate(g.issued_at), brand);
   let y = top();
   y = amendedBlock(pdf, y, g.amendments ?? [], "GRN");
 
@@ -75,7 +81,7 @@ export function renderTransferGrn(g: GrnData): Uint8Array {
     top, ["", "", "Total", "", "", qty(tQty), qty(tKg)]);
   y -= 16;
 
-  signatures(pdf, y, ["Received by (Elements)", "Supplier representative"], top);
-  finish(pdf, g.company, `${title}  ${g.number}`);
+  signatures(pdf, y, [`Received by (${g.issuer === "other" ? g.company.legal_name || g.company.name : "Elements"})`, "Supplier representative"], top);
+  finish(pdf, g.company, `${title}  ${g.number}`, undefined, brand);
   return pdf.toBytes({ title: `GRN ${g.number}` });
 }
