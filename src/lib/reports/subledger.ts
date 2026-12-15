@@ -258,12 +258,12 @@ export async function goodsInTransit(companyId: string, asOf: string) {
 }
 
 /* --------------------------- Statements --------------------------------- */
-export interface StatementRow { date: string; doc: string; type: string; debit: number; credit: number; running: number; tzs?: number; tzsRunning?: number; href?: string | null; }
+export interface StatementRow { date: string; doc: string; type: string; debit: number; credit: number; running: number; tzs?: number; tzsRunning?: number; href?: string | null; detail?: string | null; }
 
 export async function customerStatement(companyId: string, customerId: string, start: string, end: string) {
   const admin = createAdminClient();
   const [sales, allocs, rets, openings, advances, refunds] = await Promise.all([
-    admin.from("sales").select("id, document_number, document_date, grand_total").eq("company_id", companyId).eq("customer_id", customerId).eq("document_status", "posted"),
+    admin.from("sales").select("id, document_number, document_date, grand_total, shipment_id").eq("company_id", companyId).eq("customer_id", customerId).eq("document_status", "posted"),
     // Receipts against invoices; advances are shown once, when received (below), not again when applied to an invoice.
     admin.from("customer_receipt_allocations").select("amount, sale:sales!inner(customer_id), receipt:customer_receipts!inner(id, document_number, document_date, document_status, customer_id, receipt_kind)").eq("receipt.customer_id", customerId).eq("receipt.document_status", "posted").neq("receipt.receipt_kind", "advance"),
     admin.from("sales_returns").select("sale_id, document_number, document_date, total").eq("company_id", companyId).eq("customer_id", customerId).eq("document_status", "posted"),
@@ -273,9 +273,20 @@ export async function customerStatement(companyId: string, customerId: string, s
     admin.from("customer_advance_refunds").select("document_number, refunded_at, amount, receipt_id, receipt:customer_receipts!inner(customer_id)").eq("company_id", companyId).eq("receipt.customer_id", customerId),
   ]);
   const darDate = (ts: string) => new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Dar_es_Salaam" }).format(new Date(ts));
-  type Ev = { date: string; doc: string; type: string; debit: number; credit: number; href?: string | null };
+  type Ev = { date: string; doc: string; type: string; debit: number; credit: number; href?: string | null; detail?: string | null };
   const evs: Ev[] = [];
-  for (const s of (sales.data ?? []) as Record<string, unknown>[]) evs.push({ date: s.document_date as string, doc: (s.document_number as string) ?? "—", type: "Invoice", debit: N(s.grand_total), credit: 0, href: `/sales/${s.id}` });
+  // Truck of each truck invoice: registration / trailer, delivery note, truck number, driver.
+  const shipIds = [...new Set(((sales.data ?? []) as { shipment_id: string | null }[]).map((x) => x.shipment_id).filter(Boolean))] as string[];
+  const { data: ships } = shipIds.length
+    ? await admin.from("sales_shipments").select("id, document_number, vehicle_registration, trailer_registration, driver_name, delivery_note_number").in("id", shipIds)
+    : { data: [] };
+  const truckOf = new Map(((ships ?? []) as { id: string; document_number: string; vehicle_registration: string | null; trailer_registration: string | null; driver_name: string | null; delivery_note_number: string | null }[])
+    .map((t) => [t.id, [
+      [t.vehicle_registration, t.trailer_registration].filter(Boolean).length ? `Truck ${[t.vehicle_registration, t.trailer_registration].filter(Boolean).join(" / ")}` : null,
+      t.delivery_note_number, t.document_number, t.driver_name ? `Driver ${t.driver_name}` : null,
+    ].filter(Boolean).join(" · ")]));
+  for (const s of (sales.data ?? []) as Record<string, unknown>[]) evs.push({ date: s.document_date as string, doc: (s.document_number as string) ?? "—", type: "Invoice", debit: N(s.grand_total), credit: 0, href: `/sales/${s.id}`,
+    detail: s.shipment_id ? truckOf.get(s.shipment_id as string) ?? null : null });
   for (const o of (openings.data ?? []) as Record<string, unknown>[]) evs.push({ date: o.invoice_date as string, doc: (o.document_number as string) ?? "Opening", type: "Opening", debit: N(o.amount), credit: 0 });
   for (const a of (allocs.data ?? []) as Record<string, unknown>[]) { const r = a.receipt as { id: string; document_number: string; document_date: string }; evs.push({ date: r.document_date, doc: r.document_number ?? "Receipt", type: "Receipt", debit: 0, credit: N(a.amount), href: `/sales/customer-payments/${r.id}` }); }
   for (const r of (rets.data ?? []) as Record<string, unknown>[]) evs.push({ date: r.document_date as string, doc: (r.document_number as string) ?? "Return", type: "Return", debit: 0, credit: N(r.total), href: r.sale_id ? `/sales/${r.sale_id}` : null });
@@ -353,7 +364,7 @@ export async function supplierStatement(companyId: string, supplierId: string, s
   return { ...tzs, foreign };
 }
 
-function buildStatement(evs: { date: string; doc: string; type: string; debit: number; credit: number; tzsDebit?: number; tzsCredit?: number; href?: string | null }[], start: string, end: string) {
+function buildStatement(evs: { date: string; doc: string; type: string; debit: number; credit: number; tzsDebit?: number; tzsCredit?: number; href?: string | null; detail?: string | null }[], start: string, end: string) {
   evs.sort((a, b) => (a.date < b.date ? -1 : 1));
   let opening = 0, tzsOpening = 0;
   const rows: StatementRow[] = [];
@@ -366,7 +377,7 @@ function buildStatement(evs: { date: string; doc: string; type: string; debit: n
     if (e.date < start || e.date > end) continue;
     running = round2(running + e.debit - e.credit);
     tzsRunning = round2(tzsRunning + tz(e));
-    rows.push({ date: e.date, doc: e.doc, type: e.type, debit: e.debit, credit: e.credit, running, tzs: tz(e), tzsRunning, href: e.href ?? null });
+    rows.push({ date: e.date, doc: e.doc, type: e.type, debit: e.debit, credit: e.credit, running, tzs: tz(e), tzsRunning, href: e.href ?? null, detail: e.detail ?? null });
   }
   return { opening, rows, closing: running, tzsOpening, tzsClosing: tzsRunning };
 }

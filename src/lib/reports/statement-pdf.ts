@@ -9,7 +9,7 @@ import { brandedPdf, header, panel, kvRows, table, finish, wrapText, fmtDate, mo
 
 export interface StatementSection {
   currency: string; opening: number; closing: number;
-  rows: { date: string; doc: string; type: string; debit: number; credit: number; running: number }[];
+  rows: { date: string; doc: string; type: string; debit: number; credit: number; running: number; detail?: string | null }[];
   tzsOpening?: number; tzsClosing?: number; carrying?: number;
 }
 export interface StatementPdfData {
@@ -61,8 +61,9 @@ export function renderStatement(d: StatementPdfData): Uint8Array {
   y -= h + 16;
 
   const cols: Col[] = [
-    { h: "Date", x: L + 8, w: 56 }, { h: "Document", x: L + 68, w: 92 }, { h: "Description", x: L + 164, w: 120 },
-    { h: "Debit", x: R - 190, w: 70, right: true }, { h: "Credit", x: R - 104, w: 70, right: true }, { h: "Balance", x: R - 8, w: 80, right: true },
+    // The description wraps before the Debit amounts start (their widest values are about 65 pt).
+    { h: "Date", x: L + 8, w: 52 }, { h: "Document", x: L + 64, w: 84 }, { h: "Description", x: L + 152, w: 116 },
+    { h: "Debit", x: R - 172, w: 66, right: true }, { h: "Credit", x: R - 90, w: 66, right: true }, { h: "Balance", x: R - 8, w: 72, right: true },
   ];
   for (const s of d.sections) {
     if (y < 200) { pdf.addPage(); y = top(); }
@@ -73,7 +74,8 @@ export function renderStatement(d: StatementPdfData): Uint8Array {
     const debits = s.rows.reduce((a, r) => a + r.debit, 0), credits = s.rows.reduce((a, r) => a + r.credit, 0);
     y = table(pdf, y, cols, [
       ["", "", "Opening balance", "", "", money(s.opening)],
-      ...s.rows.map((r) => [fmtDate(r.date), r.doc, r.type, r.debit ? money(r.debit) : "", r.credit ? money(r.credit) : "", money(r.running)]),
+      // Truck details (registration / trailer, DN, truck, driver) under the invoice line.
+      ...s.rows.map((r) => [fmtDate(r.date), r.doc, r.detail ? `${r.type}: ${r.detail.replace(/ · /g, ", ")}` : r.type, r.debit ? money(r.debit) : "", r.credit ? money(r.credit) : "", money(r.running)]),
     ], top, ["", "", "Closing balance", money(debits), money(credits), money(s.closing)]);
     if (s.currency !== "TZS" && s.tzsClosing !== undefined) {
       y -= 12;

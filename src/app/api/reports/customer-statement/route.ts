@@ -27,7 +27,7 @@ export async function GET(req: Request) {
   const bytes = renderStatement({
     kind: "customer", company, party: cust, start, end,
     sections: [{ currency: "TZS", opening: st.opening, closing: st.closing,
-      rows: st.rows.map((r) => ({ date: r.date, doc: r.doc, type: r.type, debit: r.debit, credit: r.credit, running: r.running })) }],
+      rows: st.rows.map((r) => ({ date: r.date, doc: r.doc, type: r.type, debit: r.debit, credit: r.credit, running: r.running, detail: r.detail })) }],
   });
   await writeAuditLog({ userId: user.id, companyId: ctx.companyId, action: "report.customer_statement_pdf", resourceType: "customer", resourceId: customerId, newValues: { start, end } });
   const name = `Statement-${cust.code}-${start}-${end}.pdf`.replace(/[^A-Za-z0-9._-]/g, "_");

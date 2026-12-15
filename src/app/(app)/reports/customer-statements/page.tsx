@@ -53,7 +53,7 @@ export default async function CustomerStatementsPage(props: { searchParams: Prom
                 <MaybeClickableRow key={i} href={r.href ?? null}>
                   <TableCell className="text-sm">{formatDate(r.date)}</TableCell>
                   <TableCell className="font-mono text-xs">{r.doc}</TableCell>
-                  <TableCell className="text-sm">{r.type}</TableCell>
+                  <TableCell className="text-sm">{r.type}{r.detail && <span className="block text-xs text-muted-foreground">{r.detail}</span>}</TableCell>
                   <TableCell className="text-right tabular-nums">{r.debit ? formatMoney(r.debit) : ""}</TableCell>
                   <TableCell className="text-right tabular-nums">{r.credit ? formatMoney(r.credit) : ""}</TableCell>
                   <TableCell className="text-right tabular-nums">{formatMoney(r.running)}</TableCell>
