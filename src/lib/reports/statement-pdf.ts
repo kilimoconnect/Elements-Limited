@@ -75,7 +75,7 @@ export function renderStatement(d: StatementPdfData): Uint8Array {
     y = table(pdf, y, cols, [
       ["", "", "Opening balance", "", "", money(s.opening)],
       // The truck registration under the invoice line.
-      ...s.rows.map((r) => [fmtDate(r.date), r.doc, r.detail ? `${r.type}: ${r.detail.replace(/ · /g, ", ")}` : r.type, r.debit ? money(r.debit) : "", r.credit ? money(r.credit) : "", money(r.running)]),
+      ...s.rows.map((r) => [fmtDate(r.date), r.doc, r.detail ? `${r.type}, ${r.detail}` : r.type, r.debit ? money(r.debit) : "", r.credit ? money(r.credit) : "", money(r.running)]),
     ], top, ["", "", "Closing balance", money(debits), money(credits), money(s.closing)]);
     if (s.currency !== "TZS" && s.tzsClosing !== undefined) {
       y -= 12;

@@ -263,7 +263,7 @@ export interface StatementRow { date: string; doc: string; type: string; debit: 
 export async function customerStatement(companyId: string, customerId: string, start: string, end: string) {
   const admin = createAdminClient();
   const [sales, allocs, rets, openings, advances, refunds] = await Promise.all([
-    admin.from("sales").select("id, document_number, document_date, grand_total, shipment_id").eq("company_id", companyId).eq("customer_id", customerId).eq("document_status", "posted"),
+    admin.from("sales").select("id, document_number, document_date, grand_total, shipment_id, lines:sale_lines(line_no, description, track_inventory, product:products(name))").eq("company_id", companyId).eq("customer_id", customerId).eq("document_status", "posted"),
     // Receipts against invoices; advances are shown once, when received (below), not again when applied to an invoice.
     admin.from("customer_receipt_allocations").select("amount, sale:sales!inner(customer_id), receipt:customer_receipts!inner(id, document_number, document_date, document_status, customer_id, receipt_kind)").eq("receipt.customer_id", customerId).eq("receipt.document_status", "posted").neq("receipt.receipt_kind", "advance"),
     admin.from("sales_returns").select("sale_id, document_number, document_date, total").eq("company_id", companyId).eq("customer_id", customerId).eq("document_status", "posted"),
@@ -283,7 +283,14 @@ export async function customerStatement(companyId: string, customerId: string, s
   const truckOf = new Map(((ships ?? []) as { id: string; document_number: string; vehicle_registration: string | null; trailer_registration: string | null; driver_name: string | null; delivery_note_number: string | null }[])
     // Only the truck (and trailer) registration.
     .map((t) => [t.id, [t.vehicle_registration, t.trailer_registration].filter(Boolean).length ? `Truck ${[t.vehicle_registration, t.trailer_registration].filter(Boolean).join(" / ")}` : ""]));
-  for (const s of (sales.data ?? []) as Record<string, unknown>[]) evs.push({ date: s.document_date as string, doc: (s.document_number as string) ?? "—", type: "Invoice", debit: N(s.grand_total), credit: 0, href: `/sales/${s.id}`,
+  // An invoice line reads as the product(s) sold (goods first), e.g. "AMMONIUM SULPHATE 21%N – 24%S".
+  const productsOf = (s: Record<string, unknown>) => {
+    const ls = ((s.lines ?? []) as { line_no: number; description: string | null; track_inventory: boolean; product: { name: string } | null }[])
+      .sort((a, b) => (a.track_inventory === b.track_inventory ? a.line_no - b.line_no : a.track_inventory ? -1 : 1));
+    const names = [...new Set(ls.map((l) => l.product?.name ?? l.description ?? "").filter(Boolean))];
+    return names.length ? names.join(", ") : "Invoice";
+  };
+  for (const s of (sales.data ?? []) as Record<string, unknown>[]) evs.push({ date: s.document_date as string, doc: (s.document_number as string) ?? "—", type: productsOf(s), debit: N(s.grand_total), credit: 0, href: `/sales/${s.id}`,
     detail: s.shipment_id ? truckOf.get(s.shipment_id as string) ?? null : null });
   for (const o of (openings.data ?? []) as Record<string, unknown>[]) evs.push({ date: o.invoice_date as string, doc: (o.document_number as string) ?? "Opening", type: "Opening", debit: N(o.amount), credit: 0 });
   for (const a of (allocs.data ?? []) as Record<string, unknown>[]) { const r = a.receipt as { id: string; document_number: string; document_date: string }; evs.push({ date: r.document_date, doc: r.document_number ?? "Receipt", type: "Receipt", debit: 0, credit: N(a.amount), href: `/sales/customer-payments/${r.id}` }); }
