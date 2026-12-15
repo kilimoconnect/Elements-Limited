@@ -43,7 +43,7 @@ const addressLines = (c: Company) => (c.address ?? "").split(/\r?\n/).map((s) =>
  * brand "plain": a document issued by another company (e.g. Primestone): its
  * name in large type instead of the Elements logo; no Elements marks.
  */
-export function header(pdf: SimplePdf, c: Company, title: string, number: string, sub?: string, brand: "elements" | "plain" = "elements"): number {
+export function header(pdf: SimplePdf, c: Company, title: string, number: string, sub?: string, brand: "elements" | "plain" = "elements", numberLabel = "No."): number {
   const top = A4.height;
   pdf.fillRect(0, top - 8, A4.width, 8, brand === "plain" ? C.text : C.green);
   pdf.fillRect(0, top - 10.5, A4.width, 2.5, brand === "plain" ? C.muted : C.leaf);
@@ -65,7 +65,7 @@ export function header(pdf: SimplePdf, c: Company, title: string, number: string
   // Title block
   const ty = top - 42;
   pdf.textRight(R, ty, title, 19, "bold", C.green);
-  const label = `No. ${number}`;
+  const label = `${numberLabel} ${number}`;
   const pw = textWidth(label, 10, "bold") + 18;
   pdf.fillRect(R - pw, ty - 26, pw, 18, C.tint, { color: C.leaf, width: 0.8 });
   pdf.textRight(R - 9, ty - 20.5, label, 10, "bold", C.green);
