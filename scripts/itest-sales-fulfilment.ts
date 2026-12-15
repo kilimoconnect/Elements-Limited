@@ -90,7 +90,7 @@ async function main() {
 
     // A request with lines and payments, inserted the way the server action does.
     const mkRequest = async (lines: { product: string; qty: number; price: number; tax?: boolean; stock?: boolean }[],
-      payments: { account: string; amount: number; ref: string }[], mode = "delivery", by = officer) => {
+      payments: { account: string; amount: number; ref: string | null }[], mode = "delivery", by = officer) => {
       const rq = await one(db, `insert into sales_requests(company_id, branch_id, customer_id, fulfilment_mode, destination, consignee_name, created_by)
         values ($1,$2,$3,$4,'Mbeya','Mbeya Agro',$5) returning id`, [co, hq, cust, mode, by]);
       let i = 0;
@@ -295,6 +295,15 @@ async function main() {
     await db.query("select submit_sales_request($1,$2)", [rq3, officer]);
     check("funds already committed elsewhere cannot be used again",
       /no longer available/.test(await err(db, "select approve_sales_request($1,$2,'k-over','[]'::jsonb,null)", [rq3, manager])));
+
+    // ------------------------------------------------------------ payment without a transaction reference (0071)
+    const rqNoRef = await mkRequest([{ product: prod, qty: 1, price: 1000 }], [{ account: mpesa, amount: 1180, ref: null }]);
+    await db.query("select submit_sales_request($1,$2)", [rqNoRef, officer]);
+    const soNoRef = await approve(rqNoRef, manager, await verifyAll(rqNoRef));
+    check("a payment recorded without a transaction reference is verified and approved into an order", !!soNoRef
+      && await one(db, "select r.reference from customer_receipts r join sales_request_payments p on p.receipt_id = r.id where p.request_id=$1", [rqNoRef]) === null);
+    check("a blank reference is still refused (empty, not missing)",
+      (await err(db, "insert into sales_request_payments(request_id, payment_method, payment_account_id, payment_date, amount, reference) values ($1,'cash',$2,current_date,1,'  ')", [rqNoRef, mpesa])) !== "");
 
     // ------------------------------------------------------------ many receipts fund one order; charges; collection
     const rq4 = await mkRequest([

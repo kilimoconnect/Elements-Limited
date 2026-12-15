@@ -125,7 +125,7 @@ export function RequestForm({
   const short = [...requested.keys()].filter(shortOf);
   if (short.length) blockers.push(`Not enough available stock for ${short.map((p) => prodMap.get(p)?.name ?? "a product").join(", ")}.`);
   if (mode === "delivery" && !destination.trim()) blockers.push("Enter the delivery destination.");
-  if (pays.some((p) => !p.payment_account_id || !(Number(p.amount) > 0) || !p.reference.trim() || !p.payment_date)) blockers.push("Complete each payment: account, date, amount and transaction reference.");
+  if (pays.some((p) => !p.payment_account_id || !(Number(p.amount) > 0) || !p.payment_date)) blockers.push("Complete each payment: account, date and amount.");
   if (custFunds.some((f) => Number(useFunds[f.id] || 0) > f.available + 0.001)) blockers.push("A selected fund is more than its available balance.");
   if (valid.length && covered + 0.001 < grand) blockers.push(`Payments cover ${formatMoney(covered)} of ${formatMoney(grand)}. The full sale value must be paid before approval.`);
   if (pays.length > 0 && proofs.length === 0 && !initial?.hasProof) blockers.push("Attach proof of payment.");
@@ -273,7 +273,7 @@ export function RequestForm({
               </Button>
             </div>
             {pays.map((p) => (
-              <div key={p.key} className="grid grid-cols-2 gap-2 rounded-md border border-border p-2 sm:grid-cols-[130px_1fr_130px_120px_1fr_auto]">
+              <div key={p.key} className="grid grid-cols-2 gap-2 rounded-md border border-border p-2 sm:grid-cols-[130px_1fr_130px_140px_auto]">
                 <Select value={p.payment_method} onValueChange={(v) => setPay(p.key, { payment_method: v })}>
                   <SelectTrigger className="h-8"><SelectValue /></SelectTrigger>
                   <SelectContent>{METHODS.map(([v, l]) => <SelectItem key={v} value={v}>{l}</SelectItem>)}</SelectContent>
@@ -284,7 +284,6 @@ export function RequestForm({
                 </Select>
                 <Input className="h-8" type="date" value={p.payment_date} onChange={(e) => setPay(p.key, { payment_date: e.target.value })} />
                 <Input className="h-8 text-right tabular-nums" type="number" min="0" step="0.01" placeholder="Amount" value={p.amount} onChange={(e) => setPay(p.key, { amount: e.target.value })} />
-                <Input className="h-8" placeholder="Transaction reference" value={p.reference} onChange={(e) => setPay(p.key, { reference: e.target.value })} />
                 <button type="button" aria-label="Remove payment" onClick={() => setPays(pays.filter((x) => x.key !== p.key))} className="justify-self-end p-1 text-muted-foreground hover:text-destructive"><Trash2 className="h-4 w-4" /></button>
               </div>
             ))}

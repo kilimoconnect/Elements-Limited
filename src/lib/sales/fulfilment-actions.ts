@@ -156,13 +156,15 @@ export async function saveSalesRequest(input: SalesRequestInput): Promise<RpcRes
 
     // Payment evidence (verified later by the manager) and existing customer funds.
     for (const p of input.payments) {
-      if (!p.payment_account_id || !(p.amount > 0) || !p.reference?.trim() || !p.payment_date) throw new Error("Each payment needs an account, date, amount and transaction reference.");
+      if (!p.payment_account_id || !(p.amount > 0) || !p.payment_date) throw new Error("Each payment needs an account, date and amount.");
     }
-    const refs = input.payments.map((p) => `${p.payment_account_id}|${p.reference.trim().toLowerCase()}`);
+    // A transaction reference is optional; when one is given it must not repeat an earlier payment.
+    const withRef = input.payments.filter((p) => p.reference?.trim());
+    const refs = withRef.map((p) => `${p.payment_account_id}|${p.reference.trim().toLowerCase()}`);
     if (new Set(refs).size !== refs.length) return { ok: false, error: "The same payment reference is entered twice." };
-    if (input.payments.length) {
+    if (withRef.length) {
       const { data: dups } = await admin.from("customer_receipts").select("document_number, reference, payment_account_id")
-        .eq("company_id", ctx.companyId).neq("document_status", "voided").in("reference", input.payments.map((p) => p.reference.trim()));
+        .eq("company_id", ctx.companyId).neq("document_status", "voided").in("reference", withRef.map((p) => p.reference.trim()));
       const hit = (dups ?? []).find((d) => refs.includes(`${d.payment_account_id}|${String(d.reference).trim().toLowerCase()}`));
       if (hit) return { ok: false, error: `Payment reference ${hit.reference} is already recorded as receipt ${hit.document_number}. Use it from the customer's available funds instead.` };
     }
@@ -210,7 +212,7 @@ export async function saveSalesRequest(input: SalesRequestInput): Promise<RpcRes
     };
     await ins("sales_request_lines", allLines);
     await ins("sales_request_payments", input.payments.map((p) => ({ payment_method: p.payment_method, payment_account_id: p.payment_account_id,
-      payment_date: p.payment_date, amount: round2(p.amount), reference: p.reference.trim() })));
+      payment_date: p.payment_date, amount: round2(p.amount), reference: p.reference?.trim() || null })));
     await ins("sales_request_funds", input.funds.map((f) => ({ receipt_id: f.receipt_id, amount: round2(f.amount) })));
 
     await writeAuditLog({ userId: user.id, companyId: ctx.companyId, branchId: input.branchId,
