@@ -1,69 +1,95 @@
 /**
- * Customer statement as a branded A4 PDF, laid out like the invoice and
- * delivery note: logo and company details, the customer, a balance summary,
- * then every transaction of the period with the running balance.
+ * Customer and supplier statements as branded A4 PDFs, laid out like the
+ * invoice and delivery note: logo and company details, the party, a balance
+ * summary, then every transaction of the period with the running balance.
+ * A supplier statement has one section per currency (foreign ones also show
+ * the TZS balance).
  */
 import { brandedPdf, header, panel, kvRows, table, finish, wrapText, fmtDate, money, C, L, R, W, type Col, type Company } from "@/lib/pdf/brand";
 
-export interface StatementPdfData {
-  company: Company;
-  customer: { code: string; name: string; address: string | null; phone: string | null; email: string | null; tin: string | null; vat_number: string | null };
-  start: string; end: string; issuedAt: string;
-  opening: number; closing: number;
+export interface StatementSection {
+  currency: string; opening: number; closing: number;
   rows: { date: string; doc: string; type: string; debit: number; credit: number; running: number }[];
+  tzsOpening?: number; tzsClosing?: number; carrying?: number;
+}
+export interface StatementPdfData {
+  kind: "customer" | "supplier";
+  company: Company;
+  party: { code: string; name: string; address: string | null; phone: string | null; email: string | null; tin: string | null; vat_number: string | null; contact?: string | null };
+  start: string; end: string;
+  sections: StatementSection[];
 }
 
-export function renderCustomerStatement(d: StatementPdfData): Uint8Array {
+/** Customer: positive = the customer owes us. Supplier: negative = we owe the supplier. */
+function balanceLabel(kind: "customer" | "supplier", v: number) {
+  if (Math.abs(v) < 0.005) return "Balance";
+  if (kind === "customer") return v < 0 ? "In credit (paid in advance)" : "Balance due";
+  return v < 0 ? "Owed to supplier" : "Advance with supplier";
+}
+
+export function renderStatement(d: StatementPdfData): Uint8Array {
   const pdf = brandedPdf();
-  const title = "CUSTOMER STATEMENT";
-  const top = () => header(pdf, d.company, title, d.customer.code, `${fmtDate(d.start)} - ${fmtDate(d.end)}`, "elements", "Customer");
+  const title = d.kind === "customer" ? "CUSTOMER STATEMENT" : "SUPPLIER STATEMENT";
+  const who = d.kind === "customer" ? "Customer" : "Supplier";
+  const top = () => header(pdf, d.company, title, d.party.code, `${fmtDate(d.start)} - ${fmtDate(d.end)}`, "elements", who);
   let y = top();
 
-  // Customer (left) and summary (right), side by side like the invoice parties.
+  // Party (left) and summary (right), like the invoice parties.
   const bw = W / 2 - 6;
-  const c = d.customer;
+  const p = d.party;
   const detail = [
-    ...wrapText(c.address ?? "", bw - 18, 8.5),
-    [c.phone ? `Tel ${c.phone}` : "", c.email ?? ""].filter(Boolean).join("   "),
-    [c.tin ? `TIN ${c.tin}` : "", c.vat_number ? `VRN ${c.vat_number}` : ""].filter(Boolean).join("   "),
+    ...wrapText(p.address ?? "", bw - 18, 8.5),
+    p.contact ? `Contact: ${p.contact}` : "",
+    [p.phone ? `Tel ${p.phone}` : "", p.email ?? ""].filter(Boolean).join("   "),
+    [p.tin ? `TIN ${p.tin}` : "", p.vat_number ? `VRN ${p.vat_number}` : ""].filter(Boolean).join("   "),
   ].filter(Boolean);
-  const nameLines = wrapText(c.name, bw - 18, 11, "bold");
-  const debits = d.rows.reduce((a, r) => a + r.debit, 0), credits = d.rows.reduce((a, r) => a + r.credit, 0);
-  const h = Math.max(96, 16 + nameLines.length * 13 + detail.length * 11.5 + 12);
-  const ci = panel(pdf, L, y, bw, h, "Statement for");
+  const nameLines = wrapText(p.name, bw - 18, 11, "bold");
+  const summary: [string, string][] = [["Period", `${fmtDate(d.start)} - ${fmtDate(d.end)}`]];
+  for (const s of d.sections) {
+    const cur = d.sections.length > 1 || s.currency !== "TZS" ? ` (${s.currency})` : "";
+    summary.push([`Opening balance${cur}`, money(s.opening)], [`${balanceLabel(d.kind, s.closing)}${cur}`, money(Math.abs(s.closing))]);
+  }
+  // Name, the code line, then the details.
+  const h = Math.max(96, 16 + nameLines.length * 13 + (detail.length + 1) * 11.5 + 14, 16 + summary.length * 13 + 12);
+  const ci = panel(pdf, L, y, bw, h, d.kind === "customer" ? "Statement for" : "Supplier");
   nameLines.forEach((t, i) => pdf.text(L + 9, ci - 15 - i * 13, t, 11, "bold", C.green));
   const dy = ci - 15 - nameLines.length * 13 - 1;
-  pdf.text(L + 9, dy, `Customer ${c.code}`, 8.5, "regular", C.muted);
+  pdf.text(L + 9, dy, `${who} ${p.code}`, 8.5, "regular", C.muted);
   detail.forEach((t, i) => pdf.text(L + 9, dy - 11.5 * (i + 1), t, 8.5, "regular", C.text));
-  const si = panel(pdf, L + bw + 12, y, bw, h, "Summary (TZS)");
-  kvRows(pdf, L + bw + 12, si, bw, [
-    ["Period", `${fmtDate(d.start)} - ${fmtDate(d.end)}`], ["Opening balance", money(d.opening)],
-    ["Invoiced (debits)", money(debits)], ["Paid / credited", money(credits)],
-    [d.closing < 0 ? "In credit (paid in advance)" : "Balance due", money(Math.abs(d.closing))],
-  ]);
+  const si = panel(pdf, L + bw + 12, y, bw, h, "Summary");
+  kvRows(pdf, L + bw + 12, si, bw, summary);
   y -= h + 16;
 
-  pdf.text(L, y, "TRANSACTIONS", 8, "bold", C.green);
-  y -= 8;
   const cols: Col[] = [
     { h: "Date", x: L + 8, w: 56 }, { h: "Document", x: L + 68, w: 92 }, { h: "Description", x: L + 164, w: 120 },
     { h: "Debit", x: R - 190, w: 70, right: true }, { h: "Credit", x: R - 104, w: 70, right: true }, { h: "Balance", x: R - 8, w: 80, right: true },
   ];
-  const body = [
-    ["", "", "Opening balance", "", "", money(d.opening)],
-    ...d.rows.map((r) => [fmtDate(r.date), r.doc, r.type, r.debit ? money(r.debit) : "", r.credit ? money(r.credit) : "", money(r.running)]),
-  ];
-  y = table(pdf, y, cols, body, top, ["", "", "Closing balance", money(debits), money(credits), money(d.closing)]);
-  y -= 14;
-
-  // Amount due, in a band like the invoice total.
-  const tw = 240, tx = R - tw;
-  if (y - 40 > 110) {
+  for (const s of d.sections) {
+    if (y < 200) { pdf.addPage(); y = top(); }
+    const heading = d.sections.length > 1 || s.currency !== "TZS"
+      ? `TRANSACTIONS IN ${s.currency}` : "TRANSACTIONS";
+    pdf.text(L, y, heading, 8, "bold", C.green);
+    y -= 8;
+    const debits = s.rows.reduce((a, r) => a + r.debit, 0), credits = s.rows.reduce((a, r) => a + r.credit, 0);
+    y = table(pdf, y, cols, [
+      ["", "", "Opening balance", "", "", money(s.opening)],
+      ...s.rows.map((r) => [fmtDate(r.date), r.doc, r.type, r.debit ? money(r.debit) : "", r.credit ? money(r.credit) : "", money(r.running)]),
+    ], top, ["", "", "Closing balance", money(debits), money(credits), money(s.closing)]);
+    if (s.currency !== "TZS" && s.tzsClosing !== undefined) {
+      y -= 12;
+      pdf.textFit(L, y, `TZS equivalent (at the invoice rates, updated by revaluations): ${money(Math.abs(s.tzsClosing))}`, W, 8, "regular", C.muted);
+    }
+    y -= 14;
+    // Balance band, like the invoice total.
+    if (y - 30 < 110) { pdf.addPage(); y = top(); }
+    const tw = 260, tx = R - tw;
     pdf.fillRect(tx, y - 22, tw, 22, C.green);
-    pdf.text(tx + 9, y - 14.5, d.closing < 0 ? "IN CREDIT (TZS)" : "BALANCE DUE (TZS)", 9, "bold", C.leaf);
-    pdf.textRight(R - 9, y - 15, money(Math.abs(d.closing)), 11, "bold", C.white);
+    pdf.text(tx + 9, y - 14.5, `${balanceLabel(d.kind, s.closing).toUpperCase()} (${s.currency})`, 9, "bold", C.leaf);
+    pdf.textRight(R - 9, y - 15, money(Math.abs(s.closing)), 11, "bold", C.white);
+    y -= 40;
   }
-  finish(pdf, d.company, `${title}  ${c.code}`,
-    "Invoices are debits; payments, returns and advances received are credits. Please report any difference within 14 days.");
-  return pdf.toBytes({ title: `Statement ${c.code} ${d.start} ${d.end}` });
+  finish(pdf, d.company, `${title}  ${p.code}`, d.kind === "customer"
+    ? "Invoices are debits; payments, returns and advances received are credits. Please report any difference within 14 days."
+    : "Supplier invoices and charges are credits; payments, returns and advances are debits. Please report any difference within 14 days.");
+  return pdf.toBytes({ title: `Statement ${p.code} ${d.start} ${d.end}` });
 }

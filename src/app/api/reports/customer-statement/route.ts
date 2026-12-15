@@ -5,7 +5,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { writeAuditLog } from "@/lib/audit";
 import { customerStatement } from "@/lib/reports/subledger";
 import { resolvePeriod } from "@/lib/reports/period";
-import { renderCustomerStatement } from "@/lib/reports/statement-pdf";
+import { renderStatement } from "@/lib/reports/statement-pdf";
 
 /** GET a customer statement as a branded PDF (?customer=&start=&end=; &inline=1 opens it for printing). */
 export async function GET(req: Request) {
@@ -24,9 +24,10 @@ export async function GET(req: Request) {
   ]);
   if (!cust || cust.company_id !== ctx.companyId || !company) return new Response("Not found.", { status: 404 });
   const st = await customerStatement(ctx.companyId, customerId, start, end);
-  const bytes = renderCustomerStatement({
-    company, customer: cust, start, end, issuedAt: new Date().toISOString(), opening: st.opening, closing: st.closing,
-    rows: st.rows.map((r) => ({ date: r.date, doc: r.doc, type: r.type, debit: r.debit, credit: r.credit, running: r.running })),
+  const bytes = renderStatement({
+    kind: "customer", company, party: cust, start, end,
+    sections: [{ currency: "TZS", opening: st.opening, closing: st.closing,
+      rows: st.rows.map((r) => ({ date: r.date, doc: r.doc, type: r.type, debit: r.debit, credit: r.credit, running: r.running })) }],
   });
   await writeAuditLog({ userId: user.id, companyId: ctx.companyId, action: "report.customer_statement_pdf", resourceType: "customer", resourceId: customerId, newValues: { start, end } });
   const name = `Statement-${cust.code}-${start}-${end}.pdf`.replace(/[^A-Za-z0-9._-]/g, "_");

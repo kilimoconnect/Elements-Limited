@@ -6,7 +6,9 @@ import { supplierStatement } from "@/lib/reports/subledger";
 import { resolvePeriod, type SP } from "@/lib/reports/period";
 import { PageHeader } from "@/components/ui/page-header";
 import { EmptyState } from "@/components/ui/empty-state";
-import { PeriodFilter, PrintButton, ParamSelect } from "@/components/reports/report-tools";
+import { PeriodFilter, ParamSelect } from "@/components/reports/report-tools";
+import { Button } from "@/components/ui/button";
+import { Download, Printer } from "lucide-react";
 import { formatMoney, formatDate } from "@/lib/format";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { MaybeClickableRow } from "@/components/common/clickable-row";
@@ -26,7 +28,15 @@ export default async function SupplierStatementsPage(props: { searchParams: Prom
 
   return (
     <div>
-      <PageHeader title="Supplier Statement" description={sup ? `${sup.name} · ${formatDate(start)} → ${formatDate(end)}` : "Select a supplier"} actions={st ? <PrintButton /> : null} />
+      <PageHeader title="Supplier Statement" description={sup ? `${sup.name} · ${formatDate(start)} → ${formatDate(end)}` : "Select a supplier"} actions={st ? (() => {
+        const q = `supplier=${supplierId}&start=${start}&end=${end}`;
+        return (
+          <div className="flex gap-2 print-hide">
+            <Button asChild variant="outline"><a href={`/api/reports/supplier-statement?${q}&inline=1`} target="_blank" rel="noopener"><Printer className="h-4 w-4" /> Print</a></Button>
+            <Button asChild variant="outline"><a href={`/api/reports/supplier-statement?${q}`}><Download className="h-4 w-4" /> Download PDF</a></Button>
+          </div>
+        );
+      })() : null} />
       <div className="mb-4 flex flex-wrap items-end gap-3">
         <ParamSelect param="supplier" value={supplierId} placeholder="Select supplier" options={(suppliers ?? []).map((c) => ({ id: c.id, label: `${c.code} — ${c.name}` }))} />
         <PeriodFilter start={start} end={end} />
