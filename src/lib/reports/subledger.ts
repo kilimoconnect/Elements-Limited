@@ -275,16 +275,14 @@ export async function customerStatement(companyId: string, customerId: string, s
   const darDate = (ts: string) => new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Dar_es_Salaam" }).format(new Date(ts));
   type Ev = { date: string; doc: string; type: string; debit: number; credit: number; href?: string | null; detail?: string | null };
   const evs: Ev[] = [];
-  // Truck of each truck invoice: registration / trailer, delivery note, truck number, driver.
+  // Truck of each truck invoice.
   const shipIds = [...new Set(((sales.data ?? []) as { shipment_id: string | null }[]).map((x) => x.shipment_id).filter(Boolean))] as string[];
   const { data: ships } = shipIds.length
     ? await admin.from("sales_shipments").select("id, document_number, vehicle_registration, trailer_registration, driver_name, delivery_note_number").in("id", shipIds)
     : { data: [] };
   const truckOf = new Map(((ships ?? []) as { id: string; document_number: string; vehicle_registration: string | null; trailer_registration: string | null; driver_name: string | null; delivery_note_number: string | null }[])
-    .map((t) => [t.id, [
-      [t.vehicle_registration, t.trailer_registration].filter(Boolean).length ? `Truck ${[t.vehicle_registration, t.trailer_registration].filter(Boolean).join(" / ")}` : null,
-      t.delivery_note_number, t.document_number, t.driver_name ? `Driver ${t.driver_name}` : null,
-    ].filter(Boolean).join(" · ")]));
+    // Only the truck (and trailer) registration.
+    .map((t) => [t.id, [t.vehicle_registration, t.trailer_registration].filter(Boolean).length ? `Truck ${[t.vehicle_registration, t.trailer_registration].filter(Boolean).join(" / ")}` : ""]));
   for (const s of (sales.data ?? []) as Record<string, unknown>[]) evs.push({ date: s.document_date as string, doc: (s.document_number as string) ?? "—", type: "Invoice", debit: N(s.grand_total), credit: 0, href: `/sales/${s.id}`,
     detail: s.shipment_id ? truckOf.get(s.shipment_id as string) ?? null : null });
   for (const o of (openings.data ?? []) as Record<string, unknown>[]) evs.push({ date: o.invoice_date as string, doc: (o.document_number as string) ?? "Opening", type: "Opening", debit: N(o.amount), credit: 0 });
