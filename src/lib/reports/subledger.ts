@@ -304,15 +304,15 @@ export async function customerStatement(companyId: string, customerId: string, s
   for (const f of (refunds.data ?? []) as Record<string, unknown>[]) evs.push({ date: darDate(f.refunded_at as string), doc: (f.document_number as string) ?? "Refund", type: "Refund of advance", debit: N(f.amount), credit: 0, href: `/sales/customer-payments/${f.receipt_id}` });
   // Free goods from promotions: their value is a credit when earned, and a debit when given out on a later order.
   const { data: rewards } = await admin.from("promotion_rewards")
-    .select("id, quantity, unit_value, earned_on, earned_order_id, status, redeemed_at, product:products(name, unit:units(code)), promotion:sales_promotions(name)")
+    .select("id, quantity, unit_value, earned_on, earned_order_id, redeemed_order_id, status, redeemed_at, product:products(name, unit:units(code)), promotion:sales_promotions(name)")
     .eq("company_id", companyId).eq("customer_id", customerId).in("status", ["available", "redeemed"]).not("unit_value", "is", null);
-  type Rw = { id: string; quantity: number; unit_value: number; earned_on: string | null; earned_order_id: string | null; status: string; redeemed_at: string | null;
+  type Rw = { id: string; quantity: number; unit_value: number; earned_on: string | null; earned_order_id: string | null; redeemed_order_id: string | null; status: string; redeemed_at: string | null;
     product: { name: string; unit: { code: string } | null } | null; promotion: { name: string } | null };
   const rws = (rewards ?? []) as unknown as Rw[];
   if (rws.length) {
     const rwIds = rws.map((r) => r.id);
     const [{ data: earnedOrders }, { data: givenLines }] = await Promise.all([
-      admin.from("sales_orders").select("id, document_number").in("id", [...new Set(rws.map((r) => r.earned_order_id).filter(Boolean))] as string[]),
+      admin.from("sales_orders").select("id, document_number").in("id", [...new Set(rws.flatMap((r) => [r.earned_order_id, r.redeemed_order_id]).filter(Boolean))] as string[]),
       admin.from("sales_request_lines").select("promotion_reward_id, request:sales_requests(sales_order_id)").in("promotion_reward_id", rwIds),
     ]);
     const givenOrderIds = ((givenLines ?? []) as unknown as { promotion_reward_id: string; request: { sales_order_id: string | null } | null }[]);
@@ -329,7 +329,7 @@ export async function customerStatement(companyId: string, customerId: string, s
       evs.push({ date: r.earned_on ?? start, doc: r.earned_order_id ? orderNo.get(r.earned_order_id) ?? "Promotion" : "Promotion",
         type: `Free goods earned: ${what} @ ${N(r.unit_value).toLocaleString("en-US", { minimumFractionDigits: 2 })}`, debit: 0, credit: value, href,
         detail: r.promotion?.name ?? null });
-      if (r.status === "redeemed") evs.push({ date: r.redeemed_at ? darDate(r.redeemed_at) : (r.earned_on ?? start), doc: givenIn.get(r.id) ?? "Next order",
+      if (r.status === "redeemed") evs.push({ date: r.redeemed_at ? darDate(r.redeemed_at) : (r.earned_on ?? start), doc: (r.redeemed_order_id ? orderNo.get(r.redeemed_order_id) : null) ?? givenIn.get(r.id) ?? "Next order",
         type: `Free goods given: ${what}`, debit: value, credit: 0, href, detail: r.promotion?.name ?? null });
     }
   }

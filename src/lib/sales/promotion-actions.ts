@@ -57,7 +57,7 @@ export async function savePromotion(input: PromotionInput): Promise<RpcResult> {
       id = data.id;
     }
     // Free goods for every order approved in the promotion's dates, earlier orders included.
-    await admin.rpc("sync_promotion_rewards", { p_promotion: id! });
+    await admin.rpc("sync_promotion_rewards_and_apply", { p_promotion: id!, p_user: user.id });
     await writeAuditLog({
       userId: user.id, companyId: ctx.companyId, action: input.id ? "promotion.update" : "promotion.create",
       resourceType: "sales_promotion", resourceId: id!, newValues: row,
@@ -79,7 +79,7 @@ export async function setPromotionActive(id: string, active: boolean): Promise<R
     const { data: existing } = await admin.from("sales_promotions").select("company_id").eq("id", id).maybeSingle();
     if (!existing || existing.company_id !== ctx.companyId) return { ok: false, error: "Promotion not found." };
     const { error } = await admin.from("sales_promotions").update({ is_active: active, updated_by: user.id }).eq("id", id);
-    if (!error) await admin.rpc("sync_promotion_rewards", { p_promotion: id });
+    if (!error) await admin.rpc("sync_promotion_rewards_and_apply", { p_promotion: id, p_user: user.id });
     if (error) return { ok: false, error: error.message };
     await writeAuditLog({ userId: user.id, companyId: ctx.companyId, action: active ? "promotion.activate" : "promotion.deactivate", resourceType: "sales_promotion", resourceId: id });
     revalidatePath("/sales/promotions");

@@ -295,7 +295,7 @@ async function earnNextOrderRewards(admin: Admin, orderId: string, companyId: st
   const { data: rules } = await admin.from("sales_promotions").select("id")
     .eq("company_id", companyId).eq("is_active", true).eq("reward_timing", "next_order").in("product_id", products);
   // The promotion's own rule (dates, multiples, price on the order) decides; it never gives twice.
-  for (const r of rules ?? []) await admin.rpc("sync_promotion_rewards", { p_promotion: r.id });
+  for (const r of rules ?? []) await admin.rpc("sync_promotion_rewards_and_apply", { p_promotion: r.id, p_user: null });
 }
 
 export async function decideSalesRequest(requestId: string, decision: "return" | "reject", reason: string): Promise<RpcResult> {

@@ -546,6 +546,22 @@ async function main() {
     check("switching the promotion off cancels its unused rewards",
       Number(await one(db, "select count(*) from promotion_rewards where promotion_id=$1 and status='available'", [promo])) === 0);
 
+    // ------------------------------------------------------------ free goods owed go on the open order (0074)
+    const promo2 = await one(db, `insert into sales_promotions(company_id, name, product_id, min_quantity, free_quantity, repeat_per_multiple, reward_timing, starts_on, ends_on)
+      values ($1,'Open-order 5+1',$2,5,1,true,'next_order',current_date - 1,current_date + 1) returning id`, [co, prod]);
+    const openBefore = await num(db, "select coalesce(sum(quantity - qty_dispatched),0) from sales_order_lines l join sales_orders o on o.id=l.order_id where o.customer_id=$1 and o.status in ('approved','in_fulfilment') and not o.on_hold and l.product_id=$2", [cust, prod]);
+    await db.query("select sync_promotion_rewards_and_apply($1,$2)", [promo2, owner]);
+    const given = (await db.query("select quantity, redeemed_order_id from promotion_rewards where promotion_id=$1 and status='redeemed'", [promo2])).rows;
+    const givenQty = given.reduce((a, r) => a + Number(r.quantity), 0);
+    check("free goods owed are added to the customer's open order as free lines", given.length > 0
+      && await num(db, "select count(*) from sales_order_lines l join promotion_rewards r on r.redeemed_order_id = l.order_id and l.promotion_id = r.promotion_id where r.promotion_id=$1 and l.is_free and l.unit_price = 0", [promo2]) >= given.length,
+      String(given.length));
+    check("the open order's remaining bags grow by the free goods",
+      await num(db, "select coalesce(sum(quantity - qty_dispatched),0) from sales_order_lines l join sales_orders o on o.id=l.order_id where o.customer_id=$1 and o.status in ('approved','in_fulfilment') and not o.on_hold and l.product_id=$2", [cust, prod]) === openBefore + givenQty,
+      `${openBefore} + ${givenQty}`);
+    check("running it again adds nothing twice", Number(await one(db, "select apply_free_goods_to_open_orders($1,$2)", [cust, owner])) === 0);
+    await db.query("update sales_promotions set is_active=false where id=$1", [promo2]);
+
     // ------------------------------------------------------------ ledger integrity
     check("every journal balances", await num(db, `select count(*) from (select je.id from journal_entries je join journal_lines jl on jl.journal_id = je.id
       where je.company_id=$1 group by je.id having sum(jl.debit) <> sum(jl.credit)) x`, [co]) === 0);
