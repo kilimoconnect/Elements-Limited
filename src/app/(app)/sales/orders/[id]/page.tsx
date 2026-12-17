@@ -57,7 +57,7 @@ export default async function SalesOrderPage(props: { params: Promise<{ id: stri
       <Card>
         <CardContent className="grid grid-cols-2 gap-4 p-4 sm:grid-cols-4 sm:p-5">
           <Field label="Customer">{o.customer?.code} — {o.customer?.name}</Field>
-          <Field label="Fulfilment">{o.fulfilment_mode === "delivery" ? `Delivery to ${o.destination ?? "—"}` : "Customer collects"}</Field>
+          <Field label="Sales person">{(o as { salesperson_name?: string | null }).salesperson_name || "—"}</Field>
           <Field label="Approved">{nameOf(o.approved_by)}, {formatDateTime(o.approved_at)}</Field>
           <Field label="Request"><Link className="text-primary hover:underline" href={`/sales/requests/${o.request?.id}`}>{o.request?.document_number}</Link> by {nameOf(o.request?.created_by)}</Field>
           {o.verification_basis && <div className="col-span-2 sm:col-span-4"><Field label="Payment verification">{o.verification_basis}</Field></div>}

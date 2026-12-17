@@ -23,7 +23,7 @@ import { PhoneInput } from "@/components/common/phone-input";
 
 export interface FundOpt { id: string; customer_id: string; document_number: string; reference: string | null; available: number; document_date: string }
 export interface RequestInitial {
-  requestId: string; customerId: string; contactName: string; contactPhone: string; mode: "collection" | "delivery";
+  requestId: string; customerId: string; contactName: string; contactPhone: string; salespersonName?: string; mode: "collection" | "delivery";
   location: string; destination: string; consigneeName: string; consigneePhone: string; notes: string; orderDiscount: number;
   lines: { product_id: string; quantity: number; unit_price: number; discount: number; tax_code_id: string | null }[];
   payments: { payment_method: string; payment_account_id: string; payment_date: string; amount: number; reference: string }[];
@@ -53,11 +53,13 @@ export function RequestForm({
   const allCustomers = [...customers, ...added];
   const [contactName, setContactName] = React.useState(initial?.contactName ?? "");
   const [contactPhone, setContactPhone] = React.useState(initial?.contactPhone ?? "");
-  const [mode, setMode] = React.useState<"collection" | "delivery">(initial?.mode ?? "collection");
+  // Every order is collected by the customer.
+  const mode = "collection" as const;
+  const [salesperson, setSalesperson] = React.useState(initial?.salespersonName ?? "");
   const [location, setLocation] = React.useState(initial?.location ?? "");
-  const [destination, setDestination] = React.useState(initial?.destination ?? "");
-  const [consigneeName, setConsigneeName] = React.useState(initial?.consigneeName ?? "");
-  const [consigneePhone, setConsigneePhone] = React.useState(initial?.consigneePhone ?? "");
+  const [destination] = React.useState(initial?.destination ?? "");
+  const [consigneeName] = React.useState(initial?.consigneeName ?? "");
+  const [consigneePhone] = React.useState(initial?.consigneePhone ?? "");
   const [notes, setNotes] = React.useState(initial?.notes ?? "");
   const [orderDiscount, setOrderDiscount] = React.useState(String(initial?.orderDiscount ?? 0));
   const [lines, setLines] = React.useState<Line[]>(initial?.lines.length
@@ -124,7 +126,6 @@ export function RequestForm({
   if (valid.length === 0) blockers.push("Add at least one product.");
   const short = [...requested.keys()].filter(shortOf);
   if (short.length) blockers.push(`Not enough available stock for ${short.map((p) => prodMap.get(p)?.name ?? "a product").join(", ")}.`);
-  if (mode === "delivery" && !destination.trim()) blockers.push("Enter the delivery destination.");
   if (pays.some((p) => !p.payment_account_id || !(Number(p.amount) > 0) || !p.payment_date)) blockers.push("Complete each payment: account, date and amount.");
   if (custFunds.some((f) => Number(useFunds[f.id] || 0) > f.available + 0.001)) blockers.push("A selected fund is more than its available balance.");
   if (valid.length && covered + 0.001 < grand) blockers.push(`Payments cover ${formatMoney(covered)} of ${formatMoney(grand)}. The full sale value must be paid before approval.`);
@@ -137,7 +138,7 @@ export function RequestForm({
     const big = files.find((f) => f.file.size > 20 * 1024 * 1024);
     if (big) { setError(`${big.file.name} is larger than 20 MB.`); return; }
     const input: SalesRequestInput = {
-      requestId: initial?.requestId, branchId, customerId, contactName, contactPhone, fulfilmentMode: mode, fulfilmentLocation: location,
+      requestId: initial?.requestId, branchId, customerId, contactName, contactPhone, salespersonName: salesperson, fulfilmentMode: mode, fulfilmentLocation: location,
       destination, consigneeName, consigneePhone, notes, orderDiscount: disc, redeemRewards: redeem,
       lines: valid.map((l) => ({ product_id: l.product_id, quantity: Number(l.quantity), unit_price: Number(l.unit_price || 0), discount: Number(l.discount || 0),
         tax_code_id: l.tax_code_id === NONE ? null : l.tax_code_id })),
@@ -174,19 +175,8 @@ export function RequestForm({
               </Select></div>
             <div className="space-y-1.5"><Label>Contact person</Label><Input value={contactName} onChange={(e) => setContactName(e.target.value)} /></div>
             <div className="space-y-1.5"><Label>Contact phone</Label><PhoneInput value={contactPhone} onChange={(e) => setContactPhone(e.target.value)} /></div>
-            <div className="space-y-1.5"><Label>Fulfilment</Label>
-              <Select value={mode} onValueChange={(v) => setMode(v as "collection" | "delivery")}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
-                <SelectContent><SelectItem value="collection">Customer collects</SelectItem><SelectItem value="delivery">We deliver</SelectItem></SelectContent>
-              </Select></div>
+            <div className="space-y-1.5"><Label>Sales person</Label><Input value={salesperson} onChange={(e) => setSalesperson(e.target.value)} placeholder="Who brought / sold this cargo" /></div>
             <div className="space-y-1.5"><Label>Loading point / store</Label><Input value={location} onChange={(e) => setLocation(e.target.value)} placeholder="e.g. Main warehouse" /></div>
-            {mode === "delivery" && (
-              <>
-                <div className="space-y-1.5 sm:col-span-2"><Label>Destination <span className="text-destructive">*</span></Label><Input value={destination} onChange={(e) => setDestination(e.target.value)} /></div>
-                <div className="space-y-1.5"><Label>Consignee</Label><Input value={consigneeName} onChange={(e) => setConsigneeName(e.target.value)} /></div>
-                <div className="space-y-1.5"><Label>Consignee phone</Label><PhoneInput value={consigneePhone} onChange={(e) => setConsigneePhone(e.target.value)} /></div>
-              </>
-            )}
           </CardContent>
         </Card>
 

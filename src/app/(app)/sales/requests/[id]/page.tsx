@@ -62,7 +62,7 @@ export default async function SalesRequestPage(props: { params: Promise<{ id: st
         <CardContent className="grid grid-cols-2 gap-4 p-4 sm:grid-cols-4 sm:p-5">
           <Field label="Customer">{rq.customer?.code} — {rq.customer?.name}</Field>
           <Field label="Contact">{[rq.contact_name, rq.contact_phone].filter(Boolean).join(", ")}</Field>
-          <Field label="Fulfilment">{rq.fulfilment_mode === "delivery" ? "Delivery" : "Customer collects"}</Field>
+          <Field label="Sales person">{(rq as { salesperson_name?: string | null }).salesperson_name || "—"}</Field>
           <Field label="Loading point">{rq.fulfilment_location}</Field>
           {rq.fulfilment_mode === "delivery" && <Field label="Destination">{rq.destination}</Field>}
           {rq.fulfilment_mode === "delivery" && <Field label="Consignee">{[rq.consignee_name, rq.consignee_phone].filter(Boolean).join(", ")}</Field>}

@@ -31,7 +31,7 @@ export default async function EditSalesRequestPage(props: { params: Promise<{ id
         customers={d.customers as never} onHand={d.onHand} reserved={d.reserved} funds={fundOpts}
         promotions={d.promotions} rewards={d.rewards}
         initial={{
-          requestId: id, customerId: rq.customer_id, contactName: rq.contact_name ?? "", contactPhone: rq.contact_phone ?? "",
+          requestId: id, customerId: rq.customer_id, contactName: rq.contact_name ?? "", contactPhone: rq.contact_phone ?? "", salespersonName: (rq as { salesperson_name?: string | null }).salesperson_name ?? "",
           mode: rq.fulfilment_mode, location: rq.fulfilment_location ?? "", destination: rq.destination ?? "",
           consigneeName: rq.consignee_name ?? "", consigneePhone: rq.consignee_phone ?? "", notes: rq.notes ?? "", orderDiscount: 0,
           lines: lines.filter((l) => !l.is_free).map((l) => ({ product_id: l.product_id, quantity: Number(l.quantity), unit_price: Number(l.unit_price),

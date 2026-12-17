@@ -35,6 +35,8 @@ export interface SalesRequestInput {
   branchId: string;
   customerId: string;
   contactName?: string; contactPhone?: string;
+  /** The sales person who brought / sold the cargo (free text). */
+  salespersonName?: string;
   fulfilmentMode: "collection" | "delivery";
   fulfilmentLocation?: string;
   destination?: string; consigneeName?: string; consigneePhone?: string;
@@ -182,6 +184,7 @@ export async function saveSalesRequest(input: SalesRequestInput): Promise<RpcRes
     const header = {
       company_id: ctx.companyId, branch_id: input.branchId, customer_id: input.customerId,
       contact_name: input.contactName?.trim() || null, contact_phone: input.contactPhone?.trim() || null,
+      salesperson_name: input.salespersonName?.trim() || null,
       fulfilment_mode: input.fulfilmentMode, fulfilment_location: input.fulfilmentLocation?.trim() || null,
       destination: input.destination?.trim() || null, consignee_name: input.consigneeName?.trim() || null, consignee_phone: input.consigneePhone?.trim() || null,
       notes: input.notes?.trim() || null, order_discount: orderDiscount,

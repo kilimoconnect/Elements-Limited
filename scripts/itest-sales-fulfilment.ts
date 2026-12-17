@@ -305,6 +305,13 @@ async function main() {
     check("a blank reference is still refused (empty, not missing)",
       (await err(db, "insert into sales_request_payments(request_id, payment_method, payment_account_id, payment_date, amount, reference) values ($1,'cash',$2,current_date,1,'  ')", [rqNoRef, mpesa])) !== "");
 
+    // ------------------------------------------------------------ sales person on the request and its order (0073)
+    const rqSp = await mkRequest([{ product: prod, qty: 1, price: 1000 }], [{ account: mpesa, amount: 1180, ref: "MP-SALESPERSON" }], "collection");
+    await db.query("update sales_requests set salesperson_name = 'Juma Mkulima' where id=$1", [rqSp]);
+    await db.query("select submit_sales_request($1,$2)", [rqSp, officer]);
+    const soSp = await approve(rqSp, manager, await verifyAll(rqSp));
+    check("the sales person typed on the request is on the approved order", await one(db, "select salesperson_name from sales_orders where id=$1", [soSp]) === "Juma Mkulima");
+
     // ------------------------------------------------------------ many receipts fund one order; charges; collection
     const rq4 = await mkRequest([
       { product: prod, qty: 10, price: 100000 },
