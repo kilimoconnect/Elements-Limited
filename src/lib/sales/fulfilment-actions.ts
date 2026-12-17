@@ -286,18 +286,13 @@ export async function approveSalesRequest(requestId: string, verifications: { pa
 async function earnNextOrderRewards(admin: Admin, orderId: string, companyId: string, customerId: string) {
   const { data: cust } = await admin.from("customers").select("is_protected").eq("id", customerId).maybeSingle();
   if (!cust || cust.is_protected) return;
-  const { data: lines } = await admin.from("sales_order_lines").select("product_id, quantity").eq("order_id", orderId).eq("is_free", false);
-  const bought = new Map<string, number>();
-  for (const l of lines ?? []) bought.set(l.product_id, (bought.get(l.product_id) ?? 0) + Number(l.quantity));
-  if (!bought.size) return;
-  const { data: rules } = await admin.from("sales_promotions").select(RULE_COLS)
-    .eq("company_id", companyId).eq("is_active", true).eq("reward_timing", "next_order").in("product_id", [...bought.keys()]);
-  const earned = earnedFreeGoods((rules ?? []).map(toRule), bought, todayISO(), false);
-  if (!earned.length) return;
-  await admin.from("promotion_rewards").upsert(earned.map((e) => ({
-    company_id: companyId, promotion_id: e.promotion.id, customer_id: customerId, product_id: e.promotion.product_id,
-    quantity: e.quantity, earned_order_id: orderId,
-  })), { onConflict: "promotion_id,earned_order_id", ignoreDuplicates: true });
+  const { data: lines } = await admin.from("sales_order_lines").select("product_id").eq("order_id", orderId).eq("is_free", false);
+  const products = [...new Set((lines ?? []).map((l) => l.product_id))];
+  if (!products.length) return;
+  const { data: rules } = await admin.from("sales_promotions").select("id")
+    .eq("company_id", companyId).eq("is_active", true).eq("reward_timing", "next_order").in("product_id", products);
+  // The promotion's own rule (dates, multiples, price on the order) decides; it never gives twice.
+  for (const r of rules ?? []) await admin.rpc("sync_promotion_rewards", { p_promotion: r.id });
 }
 
 export async function decideSalesRequest(requestId: string, decision: "return" | "reject", reason: string): Promise<RpcResult> {

@@ -517,6 +517,28 @@ async function main() {
       && await one<boolean>(db, "select on_hold from sales_orders where id=$1", [soV]) === true
       && await one(db, "select document_status from customer_receipts where id=$1", [rV]) === "voided");
 
+    // ------------------------------------------------------------ promotions follow their dates, past orders included (0072)
+    const promo = await one(db, `insert into sales_promotions(company_id, name, product_id, min_quantity, free_quantity, repeat_per_multiple, reward_timing, starts_on, ends_on)
+      values ($1,'Test 5+1',$2,5,1,true,'next_order',current_date - 1,current_date + 1) returning id`, [co, prod]);
+    const made = Number(await one(db, "select sync_promotion_rewards($1)", [promo]));
+    const earnedRows = (await db.query(`select r.quantity, r.unit_value, r.earned_on, l.unit_price, (select sum(quantity) from sales_order_lines where order_id = r.earned_order_id and product_id = $2 and not is_free) bought
+      from promotion_rewards r join sales_order_lines l on l.order_id = r.earned_order_id and l.product_id = r.product_id and not l.is_free where r.promotion_id = $1`, [promo, prod])).rows;
+    check("orders approved before the promotion was set up earn free goods for its dates", made > 0 && earnedRows.length > 0, String(made));
+    check("each reward is valued at the price on the order that earned it, and repeats per full multiple",
+      earnedRows.every((r) => Number(r.unit_value) === Number(r.unit_price) && Number(r.quantity) === Math.floor(Number(r.bought) / 5)));
+    check("running it again gives nothing twice", Number(await one(db, "select sync_promotion_rewards($1)", [promo])) === 0);
+    await db.query("update sales_promotions set starts_on = current_date - 10, ends_on = current_date - 5 where id=$1", [promo]);
+    await db.query("select sync_promotion_rewards($1)", [promo]);
+    check("moving the promotion dates away cancels the unused rewards",
+      Number(await one(db, "select count(*) from promotion_rewards where promotion_id=$1 and status='available'", [promo])) === 0);
+    await db.query("update sales_promotions set starts_on = current_date - 1, ends_on = current_date + 1 where id=$1", [promo]);
+    await db.query("select sync_promotion_rewards($1)", [promo]);
+    check("moving them back brings the rewards back", Number(await one(db, "select count(*) from promotion_rewards where promotion_id=$1 and status='available'", [promo])) === earnedRows.length);
+    await db.query("update sales_promotions set is_active = false where id=$1", [promo]);
+    await db.query("select sync_promotion_rewards($1)", [promo]);
+    check("switching the promotion off cancels its unused rewards",
+      Number(await one(db, "select count(*) from promotion_rewards where promotion_id=$1 and status='available'", [promo])) === 0);
+
     // ------------------------------------------------------------ ledger integrity
     check("every journal balances", await num(db, `select count(*) from (select je.id from journal_entries je join journal_lines jl on jl.journal_id = je.id
       where je.company_id=$1 group by je.id having sum(jl.debit) <> sum(jl.credit)) x`, [co]) === 0);
